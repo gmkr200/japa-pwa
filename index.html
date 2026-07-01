@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Japa — Mantra Counter</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14101e">
+<meta name="description" content="A mala-bead counter for tracking mantra rounds, daily practice, and streaks.">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Japa">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14101e;
+    --bg-deep: #0e0b16;
+    --card: #201a30;
+    --card-line: #322a49;
+    --gold: #d9b26a;
+    --gold-dim: #55492f;
+    --rose: #c9806f;
+    --ivory: #f3ead9;
+    --muted: #948aac;
+    --ring-track: #2a2340;
+    --shadow: 0 20px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ivory);
+    font-family: 'Manrope', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 600px 400px at 50% -10%, rgba(217,178,106,0.08), transparent 60%),
+      var(--bg-deep);
+  }
+
+  .app {
+    width: 100%;
+    max-width: 430px;
+    min-height: 100vh;
+    padding: 20px 18px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 26px;
+    margin: 0;
+    color: var(--ivory);
+  }
+
+  /* Mantra pills */
+  .pills-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .pills-row::-webkit-scrollbar { display: none; }
+
+  .pill {
+    flex: 0 0 auto;
+    padding: 9px 16px;
+    border-radius: 100px;
+    border: 1px solid var(--card-line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+    white-space: nowrap;
+  }
+  .pill:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .pill.active {
+    background: linear-gradient(180deg, #3a3054, #241d38);
+    border-color: var(--gold-dim);
+    color: var(--gold);
+  }
+  .pill.add {
+    color: var(--gold);
+    border-style: dashed;
+    font-weight: 700;
+  }
+
+  /* Add mantra panel */
+  .add-panel {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .add-panel.open { display: flex; }
+  .add-panel input {
+    background: var(--bg-deep);
+    border: 1px solid var(--card-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--ivory);
+    font-family: 'Manrope', sans-serif;
+    font-size: 14px;
+  }
+  .add-panel input:focus-visible { outline: 2px solid var(--gold); }
+  .add-panel .row { display: flex; gap: 8px; }
+  .add-panel .row input:last-child { max-width: 90px; }
+  .add-panel .actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  button.text-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Manrope', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 8px 10px;
+  }
+  button.text-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+  button.solid-btn {
+    background: var(--gold);
+    border: none;
+    color: #1a1420;
+    font-family: 'Manrope', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  button.solid-btn:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+
+  /* Ring */
+  .ring-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding: 6px 0 2px;
+  }
+
+  .tap-zone {
+    position: relative;
+    width: min(300px, 78vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tap-zone:focus-visible svg circle.guru { filter: drop-shadow(0 0 6px var(--gold)); }
+
+  .tap-zone svg { width: 100%; height: 100%; overflow: visible; }
+
+  .bead { transition: fill 0.25s ease, opacity 0.25s ease; }
+  .bead.filled { fill: var(--gold); }
+  .bead.empty { fill: var(--ring-track); }
+  .guru.filled { fill: var(--gold); }
+  .guru.empty { fill: var(--ring-track); }
+
+  .ring-wrap.complete .tap-zone svg {
+    animation: pulse-glow 0.9s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring-wrap.complete .tap-zone svg { animation: none; }
+    .bead, .guru { transition: none; }
+  }
+  @keyframes pulse-glow {
+    0% { filter: drop-shadow(0 0 0 rgba(217,178,106,0)); }
+    35% { filter: drop-shadow(0 0 18px rgba(217,178,106,0.65)); }
+    100% { filter: drop-shadow(0 0 0 rgba(217,178,106,0)); }
+  }
+
+  .center-count {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .count-num {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(52px, 17vw, 78px);
+    line-height: 1;
+    color: var(--ivory);
+    font-variant-numeric: tabular-nums;
+  }
+  .count-target {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .tap-hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: flex;
+    gap: 10px;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+  .stat-value {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--ivory);
+  }
+  .stat-value.streak { color: var(--rose); }
+
+  /* History strip */
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .history-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+  .history-dots {
+    display: flex;
+    justify-content: space-between;
+  }
+  .day-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .day-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--card-line);
+    background: transparent;
+  }
+  .day-dot.done {
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+  .day-dot.today {
+    border-color: var(--rose);
+  }
+  .day-letter {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .bottom-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Celebration overlay */
+  .celebrate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, rgba(38,30,58,0.92), rgba(10,8,16,0.97));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .celebrate-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .celebrate-particle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-family: 'Fraunces', serif;
+    color: var(--gold);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .celebrate-overlay.show .celebrate-particle {
+    animation: om-burst 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  @keyframes om-burst {
+    0%   { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 0; }
+    12%  { opacity: 1; }
+    100% {
+      transform:
+        translate(calc(-50% + var(--tx)), calc(-50% + var(--ty)))
+        scale(var(--sc))
+        rotate(var(--rot));
+      opacity: 0;
+    }
+  }
+
+  .celebrate-center {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  .celebrate-overlay.show .celebrate-center {
+    animation: om-center-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.2) forwards;
+  }
+  @keyframes om-center-pop {
+    0%   { transform: scale(0.4); opacity: 0; }
+    55%  { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .om-symbol {
+    font-size: clamp(90px, 30vw, 150px);
+    line-height: 1;
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(217,178,106,0.55);
+  }
+  .celebrate-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 20px;
+    color: var(--ivory);
+    letter-spacing: 0.02em;
+  }
+  .celebrate-sub {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .celebrate-overlay { transition: opacity 0.15s linear; }
+    .celebrate-overlay.show .celebrate-particle,
+    .celebrate-overlay.show .celebrate-center {
+      animation: none;
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .celebrate-center { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <span class="eyebrow">Japa</span>
+    <h1 id="mantraTitle">Loading…</h1>
+  </header>
+
+  <div class="pills-row" id="pillsRow"></div>
+
+  <div class="add-panel" id="addPanel">
+    <div class="row">
+      <input type="text" id="newName" placeholder="Mantra name" maxlength="40">
+      <input type="number" id="newTarget" placeholder="108" min="1" max="999">
+    </div>
+    <div class="actions">
+      <button class="text-btn" id="cancelAdd">Cancel</button>
+      <button class="solid-btn" id="confirmAdd">Add mala</button>
+    </div>
+  </div>
+
+  <div class="ring-wrap" id="ringWrap">
+    <button class="tap-zone" id="tapZone" aria-label="Tap to count a bead">
+      <svg viewBox="0 0 300 300" id="ringSvg"></svg>
+      <div class="center-count">
+        <div class="count-num" id="countNum">0</div>
+        <div class="count-target" id="countTarget">of 108</div>
+      </div>
+    </button>
+  </div>
+  <div class="tap-hint">Tap the ring, or press space / enter</div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-label">Rounds</span>
+      <span class="stat-value" id="roundsVal">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Today</span>
+      <span class="stat-value" id="todayVal">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Streak</span>
+      <span class="stat-value streak" id="streakVal">0 days</span>
+    </div>
+  </div>
+
+  <div class="history">
+    <span class="history-label">Last 7 days</span>
+    <div class="history-dots" id="historyDots"></div>
+  </div>
+
+  <div class="bottom-actions">
+    <button class="text-btn" id="resetBtn">Reset current count</button>
+    <button class="text-btn" id="removeBtn">Remove this mala</button>
+  </div>
+
+</div>
+
+<div class="celebrate-overlay" id="celebrateOverlay" aria-hidden="true">
+  <div id="particleField"></div>
+  <div class="celebrate-center">
+    <div class="om-symbol">ॐ</div>
+    <div class="celebrate-title">Round complete</div>
+    <div class="celebrate-sub" id="celebrateSub">108 of 108</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "japa-app-data";
+  var saveTimer = null;
+  var appData = null;
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function defaultData() {
+    var ids = [uid(), uid(), uid()];
+    var data = {};
+    data[ids[0]] = { count: 0, rounds: 0, history: {} };
+    data[ids[1]] = { count: 0, rounds: 0, history: {} };
+    data[ids[2]] = { count: 0, rounds: 0, history: {} };
+    return {
+      mantras: [
+        { id: ids[0], name: "Om Namah Shivaya", target: 108 },
+        { id: ids[1], name: "Gayatri Mantra", target: 108 },
+        { id: ids[2], name: "Hare Krishna", target: 108 }
+      ],
+      activeId: ids[0],
+      data: data
+    };
+  }
+
+  async function loadData() {
+    try {
+      var result = await window.storage.get(STORAGE_KEY);
+      if (result && result.value) {
+        return JSON.parse(result.value);
+      }
+    } catch (e) {
+      // no existing data yet, fall through to default
+    }
+    var fresh = defaultData();
+    try { await window.storage.set(STORAGE_KEY, JSON.stringify(fresh)); } catch (e) {}
+    return fresh;
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 500);
+  }
+
+  async function saveNow() {
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify(appData));
+    } catch (e) {
+      console.error("Save failed:", e);
+    }
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") saveNow();
+  });
+
+  function activeMantra() {
+    return appData.mantras.find(function (m) { return m.id === appData.activeId; });
+  }
+
+  function activeState() {
+    return appData.data[appData.activeId];
+  }
+
+  function computeStreak(history) {
+    var streak = 0;
+    var d = new Date();
+    while (true) {
+      var key = d.toISOString().slice(0, 10);
+      if (history[key] && history[key] > 0) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function buildRing(count, target) {
+    var svg = document.getElementById("ringSvg");
+    var cx = 150, cy = 150, r = 128, beadR = 6.2, guruR = 11;
+    var n = Math.max(1, target);
+    var parts = [];
+
+    // guru bead at top
+    var guruFilled = count >= n && n > 0;
+    parts.push('<circle class="guru ' + (count > 0 && count % n === 0 && count !== 0 ? "filled" : "empty") + '" cx="' + cx + '" cy="' + (cy - r) + '" r="' + guruR + '"></circle>');
+
+    for (var i = 0; i < n; i++) {
+      var angle = (-90 + (i + 1) * (360 / n)) * (Math.PI / 180);
+      var bx = cx + r * Math.cos(angle);
+      var by = cy + r * Math.sin(angle);
+      var filled = i < (count % n === 0 && count > 0 ? n : count % n);
+      parts.push('<circle class="bead ' + (filled ? "filled" : "empty") + '" cx="' + bx.toFixed(2) + '" cy="' + by.toFixed(2) + '" r="' + beadR + '"></circle>');
+    }
+    svg.innerHTML = parts.join("");
+  }
+
+  function buildHistoryStrip(history) {
+    var wrap = document.getElementById("historyDots");
+    wrap.innerHTML = "";
+    var days = [];
+    var d = new Date();
+    for (var i = 6; i >= 0; i--) {
+      var dd = new Date(d);
+      dd.setDate(d.getDate() - i);
+      days.push(dd);
+    }
+    var letters = ["S", "M", "T", "W", "T", "F", "S"];
+    days.forEach(function (day) {
+      var key = day.toISOString().slice(0, 10);
+      var isToday = key === todayStr();
+      var done = history[key] && history[key] > 0;
+      var col = document.createElement("div");
+      col.className = "day-col";
+      var dot = document.createElement("div");
+      dot.className = "day-dot" + (done ? " done" : "") + (isToday ? " today" : "");
+      var letter = document.createElement("div");
+      letter.className = "day-letter";
+      letter.textContent = letters[day.getDay()];
+      col.appendChild(dot);
+      col.appendChild(letter);
+      wrap.appendChild(col);
+    });
+  }
+
+  function render() {
+    var mantra = activeMantra();
+    var state = activeState();
+    if (!mantra || !state) return;
+
+    document.getElementById("mantraTitle").textContent = mantra.name;
+    document.getElementById("countNum").textContent = state.count;
+    document.getElementById("countTarget").textContent = "of " + mantra.target;
+    document.getElementById("roundsVal").textContent = state.rounds;
+    document.getElementById("todayVal").textContent = state.history[todayStr()] || 0;
+    document.getElementById("streakVal").textContent = computeStreak(state.history) + (computeStreak(state.history) === 1 ? " day" : " days");
+
+    buildRing(state.count, mantra.target);
+    buildHistoryStrip(state.history);
+    renderPills();
+
+    document.getElementById("removeBtn").style.visibility =
+      appData.mantras.length > 1 ? "visible" : "hidden";
+  }
+
+  function renderPills() {
+    var row = document.getElementById("pillsRow");
+    row.innerHTML = "";
+    appData.mantras.forEach(function (m) {
+      var pill = document.createElement("button");
+      pill.className = "pill" + (m.id === appData.activeId ? " active" : "");
+      pill.textContent = m.name;
+      pill.addEventListener("click", function () {
+        appData.activeId = m.id;
+        render();
+        scheduleSave();
+      });
+      row.appendChild(pill);
+    });
+    var addPill = document.createElement("button");
+    addPill.className = "pill add";
+    addPill.textContent = "+ New mala";
+    addPill.addEventListener("click", function () {
+      document.getElementById("addPanel").classList.toggle("open");
+      document.getElementById("newName").focus();
+    });
+    row.appendChild(addPill);
+  }
+
+  function celebrate(roundNumber, target) {
+    var overlay = document.getElementById("celebrateOverlay");
+    var field = document.getElementById("particleField");
+    var sub = document.getElementById("celebrateSub");
+    sub.textContent = "Round " + roundNumber + " · " + target + " of " + target;
+
+    field.innerHTML = "";
+    var count = 22;
+    for (var i = 0; i < count; i++) {
+      var span = document.createElement("span");
+      span.className = "celebrate-particle";
+      span.textContent = "ॐ";
+
+      var angle = Math.random() * Math.PI * 2;
+      var distance = 90 + Math.random() * 220;
+      var tx = Math.cos(angle) * distance;
+      var ty = Math.sin(angle) * distance;
+      var scale = 0.35 + Math.random() * 0.7;
+      var rot = (Math.random() * 360 - 180).toFixed(0);
+      var size = 18 + Math.random() * 26;
+      var delay = Math.random() * 0.15;
+
+      span.style.setProperty("--tx", tx.toFixed(0) + "px");
+      span.style.setProperty("--ty", ty.toFixed(0) + "px");
+      span.style.setProperty("--sc", scale.toFixed(2));
+      span.style.setProperty("--rot", rot + "deg");
+      span.style.fontSize = size.toFixed(0) + "px";
+      span.style.animationDelay = delay.toFixed(2) + "s";
+
+      field.appendChild(span);
+    }
+
+    overlay.classList.add("show");
+    overlay.setAttribute("aria-hidden", "false");
+
+    clearTimeout(celebrate._hideTimer);
+    celebrate._hideTimer = setTimeout(function () {
+      overlay.classList.remove("show");
+      overlay.setAttribute("aria-hidden", "true");
+    }, 1700);
+  }
+
+  function tap() {
+    var mantra = activeMantra();
+    var state = activeState();
+    state.count += 1;
+
+    if ("vibrate" in navigator) navigator.vibrate(12);
+
+    if (state.count >= mantra.target) {
+      state.count = 0;
+      state.rounds += 1;
+      var key = todayStr();
+      state.history[key] = (state.history[key] || 0) + 1;
+      if ("vibrate" in navigator) navigator.vibrate([25, 60, 25, 60, 90]);
+
+      var ringWrap = document.getElementById("ringWrap");
+      ringWrap.classList.add("complete");
+      setTimeout(function () { ringWrap.classList.remove("complete"); }, 900);
+
+      celebrate(state.rounds, mantra.target);
+    }
+
+    render();
+    scheduleSave();
+  }
+
+  function init() {
+    loadData().then(function (data) {
+      appData = data;
+      render();
+
+      var tapZone = document.getElementById("tapZone");
+      tapZone.addEventListener("click", tap);
+      tapZone.addEventListener("keydown", function (e) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          tap();
+        }
+      });
+
+      document.getElementById("celebrateOverlay").addEventListener("click", function () {
+        this.classList.remove("show");
+        this.setAttribute("aria-hidden", "true");
+        clearTimeout(celebrate._hideTimer);
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        activeState().count = 0;
+        render();
+        scheduleSave();
+      });
+
+      document.getElementById("removeBtn").addEventListener("click", function () {
+        if (appData.mantras.length <= 1) return;
+        var ok = window.confirm('Remove "' + activeMantra().name + '"? This deletes its saved progress.');
+        if (!ok) return;
+        var removeId = appData.activeId;
+        appData.mantras = appData.mantras.filter(function (m) { return m.id !== removeId; });
+        delete appData.data[removeId];
+        appData.activeId = appData.mantras[0].id;
+        render();
+        scheduleSave();
+      });
+
+      document.getElementById("cancelAdd").addEventListener("click", function () {
+        document.getElementById("addPanel").classList.remove("open");
+        document.getElementById("newName").value = "";
+        document.getElementById("newTarget").value = "";
+      });
+
+      document.getElementById("confirmAdd").addEventListener("click", function () {
+        var name = document.getElementById("newName").value.trim();
+        var target = parseInt(document.getElementById("newTarget").value, 10);
+        if (!name) { document.getElementById("newName").focus(); return; }
+        if (!target || target < 1) target = 108;
+
+        var id = uid();
+        appData.mantras.push({ id: id, name: name, target: target });
+        appData.data[id] = { count: 0, rounds: 0, history: {} };
+        appData.activeId = id;
+
+        document.getElementById("addPanel").classList.remove("open");
+        document.getElementById("newName").value = "";
+        document.getElementById("newTarget").value = "";
+
+        render();
+        scheduleSave();
+      });
+    });
+  }
+
+  init();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function (err) {
+        console.error("Service worker registration failed:", err);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
